@@ -13,7 +13,8 @@ const MONTH_TH = ["มกราคม", "กุมภาพันธ์", "ม�
 
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");   // v141: ใช้ใน attribute ด้วย (data-n="…" · value="…") — ชื่อดวงที่มี " เคยถูกตัดกลาง
 }
 
 const codeHtml = (c) =>

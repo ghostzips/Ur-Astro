@@ -15,7 +15,7 @@
      ไม่งั้นแคช HTTP ของเบราว์เซอร์เสิร์ฟของเก่าคู่กับ index.html ใหม่ แล้วพังเงียบ ๆ
      (เจอจริง 2 ครั้ง: กฎ .dl-auto หาย และ transitAspectDates ไม่มี)
      test_binary.js ตรวจว่าเลขตรงกับ sw.js เสมอ -->
-<link rel="stylesheet" href="style.css?v=urain-v140">
+<link rel="stylesheet" href="style.css?v=urain-v141">
 </head>
 <body>
 <div class="wrap">
@@ -724,10 +724,10 @@
   <span id="swstat"></span></footer>
 </div>
 
-<script src="glyphs.js?v=urain-v140"></script>
-<script src="places.js?v=urain-v140"></script>
-<script src="engine.js?v=urain-v140"></script>
-<script src="render.js?v=urain-v140"></script>
+<script src="glyphs.js?v=urain-v141"></script>
+<script src="places.js?v=urain-v141"></script>
+<script src="engine.js?v=urain-v141"></script>
+<script src="render.js?v=urain-v141"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -772,7 +772,7 @@ function pyrWarn(kinds) {
     (pyrTier(kinds) === "3" ? ` · A/B=C/D ยังนับเป็นหลักฐานชั้น ③ ได้ แต่น้ำหนักน้อย` : "") +
     ` · สูตรยังคำนวณครบตามเดิม</p>`;
 }
-const SW_CACHE = "urain-v140";   // ต้องตรงกับ CACHE ใน sw.js
+const SW_CACHE = "urain-v141";   // ต้องตรงกับ CACHE ใน sw.js
 let TL = null, LIFE = null, DIALSTATE = null, DIALPOS = null;
 let DIALHITS = [], DIALSEL = null, AXLAY = null;
 // v136: จานเต็มจอ — on = เปิดอยู่ · z = ซูม (1 = พอดีจอ)
@@ -820,6 +820,12 @@ function placeLatLon(v) {
 function ceYear(v) {
   const y = intStrict(v);
   return y >= 2300 ? y - 543 : y;   // พ.ศ. -> ค.ศ.
+}
+function okDate(y, m, d) {                    // วันที่มีจริงในปฏิทิน (v141 ยกจาก run() มาใช้กับปุ่มบันทึกด้วย)
+  if (!y || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return false;
+  const dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28,
+               31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return d <= dim[m - 1];
 }
 function parseTime(v) {
   const m = String(v).trim().match(/^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?$/);
@@ -948,12 +954,6 @@ function run() {
     const bh = parseTime($("bt").value);
     const ty = ceYear($("ty").value), tm = intStrict($("tm").value), td = intStrict($("td").value);
     const th = parseTime($("tt").value);
-    const okDate = (y, m, d) => {
-      if (!y || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return false;
-      const dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28,
-                   31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-      return d <= dim[m - 1];
-    };
     if (!okDate(by, bm, bd) || bh === null) throw new Error("วัน-เวลาเกิดไม่ถูกต้อง");
     if (!okDate(ty, tm, td) || th === null) throw new Error("วัน-เวลาดวงจรไม่ถูกต้อง");
     if (by < 1900 || by > 2099 || ty < 1900 || ty > 2099) {
@@ -1037,24 +1037,25 @@ function run() {
       ? $("place").selectedOptions[0].text.trim() : "";
     const locTxt = (placeTxt0 === "กำหนดเอง…" || !placeTxt0)
       ? $("ll").value : placeTxt0;
-    const tzTxt = "UTC" + (TZ >= 0 ? "+" : "") +
-      (TZ === Math.floor(TZ) ? TZ : TZ.toFixed(1));
+    // v141: เศษชั่วโมงแสดงเป็นนาที (+5:45) — เดิม toFixed(1) บอกกาฐมาณฑุเป็น +5.8 ซึ่งไม่ใช่ค่าที่คำนวณ
+    const tzTxt = "UTC" + (TZ < 0 ? "-" : "+") +
+      (Number.isInteger(TZ) ? Math.abs(TZ) : swGmt(Math.abs(TZ)).slice(4));
+    const esc = AISTRO_RENDER.esc;   // v141: ชื่อดวง/พิกัด/เวลาเป็นข้อความผู้ใช้ (หรือจากไฟล์นำเข้า) ห้ามลง innerHTML ดิบ
     $("out").innerHTML =
       `<h2 class="chead">` +
-      `<span class="ch1">${$("cname").value.trim() || "ไม่ระบุ"}` +
+      `<span class="ch1">${esc($("cname").value.trim() || "ไม่ระบุ")}` +
       ` · ${$("ctype").value}</span>` +
-      `<span class="ch2">${bd}/${bm}/${by + 543} ${$("bt").value}` +
-      ` · ${locTxt} · ${tzTxt}</span>` +
-      `<span class="ch3">ดวงจร ${td}/${tm}/${ty + 543} ${$("tt").value}` +
+      `<span class="ch2">${bd}/${bm}/${by + 543} ${esc($("bt").value)}` +
+      ` · ${esc(locTxt)} · ${tzTxt}</span>` +
+      `<span class="ch3">ดวงจร ${td}/${tm}/${ty + 543} ${esc($("tt").value)}` +
       ` · ${months.length} เดือน (ย้อนหลัง ${mb} · ล่วงหน้า ${mf})</span>` +
       `</h2>` +
       `<div class="strip">${cols.join("")}</div>`;
     // ตำแหน่งดาวกำเนิด
     const fmt = (v) => {
-      const d = Math.floor(v), mn = (v - d) * 60;
-      return String(d).padStart(3, " ") + "°" +
-             String(Math.floor(mn)).padStart(2, "0") + "'" +
-             String(Math.round((mn - Math.floor(mn)) * 60)).padStart(2, "0") + '"';
+      // v141: ปัดเป็นวินาทีรวมก่อนแล้วค่อยแยก — เดิมปัดเฉพาะวินาที ได้ 16°40'60" (เจอบนเว็บจริง)
+      const [d, m, s] = dms(v, ":").split(":");
+      return d.padStart(3, " ") + "°" + m + "'" + s + '"';
     };
     renderLayers(R, jd, jdT, lat, lon, fmt);
     $("radixbox").style.display = "";
@@ -2035,6 +2036,15 @@ function chSave() {
   if (!name) {
     chNote("ตั้งชื่อดวงในช่อง \u201cชื่อดวง\u201d ก่อนบันทึก", true);
     $("savedlg").show(); $("cname").focus();
+    return;
+  }
+  // v141: ค่าที่คำนวณไม่ได้ห้ามบันทึก — เดิมขึ้น "บันทึกแล้ว" แต่โหลดกลับไม่ได้ และทับดวงเดิมที่ดีทิ้งไปด้วย
+  const bad = !okDate(ceYear($("by").value), intStrict($("bm").value), intStrict($("bd").value)) ? "วันเกิด"
+    : parseTime($("bt").value) === null ? "เวลาเกิด"
+    : !isFinite(tzStrict($("tz").value)) ? "เขตเวลา" : "";
+  if (bad) {
+    chNote(`ยังไม่ได้บันทึก — ${bad}ไม่ถูกต้อง แก้ในฟอร์มก่อน`, true);
+    $("savedlg").show();
     return;
   }
   const all = chAll();
@@ -3245,11 +3255,11 @@ function drawDial() {
   $("dlTL").innerHTML =
     `<b>${AISTRO_RENDER.esc($("cname").value || "ไม่ระบุ")}</b>` +
     `<span>${line(bC)} ${hm(bC)}</span><span>${AISTRO_RENDER.esc(TL.place || "")}</span>` +
-    `<span>${co}</span><span>GMT ${TZ >= 0 ? "" : "-"}${Math.abs(TZ)}:00</span>`;
+    `<span>${co}</span><span>${swGmt(TZ)}</span>`;
   $("dlTR").innerHTML =
     `<b>${nm(L3)} @${short}</b>` +
     `<span>${line(tC)} ${hm(tC)}</span><span>${AISTRO_RENDER.esc(TL.place || "")}</span>` +
-    `<span>${co}</span><span>GMT ${TZ >= 0 ? "" : "-"}${Math.abs(TZ)}:00</span>`;
+    `<span>${co}</span><span>${swGmt(TZ)}</span>`;
   // มุมบนสองมุมกดแก้ได้ — ตรงนั้นคือที่ที่คนมองหาข้อมูลดวงอยู่แล้ว
   // ไม่ต้องเลื่อนกลับขึ้นไปหาฟอร์มด้านบนสุด
   for (const [id, hint] of [["dlTL", "คลิกเพื่อแก้ข้อมูลดวงกำเนิด"],
@@ -4189,7 +4199,7 @@ function dictReady() {
   if (DICT_STATE === "ready") return Promise.resolve();
   if (!DICT_PROMISE) {
     DICT_STATE = "loading";
-    DICT_PROMISE = AISTRO.loadDict("dict.json.gz?v=urain-v140")
+    DICT_PROMISE = AISTRO.loadDict("dict.json.gz?v=urain-v141")
       .then(() => { DICT_STATE = "ready"; })
       .catch((e) => { DICT_STATE = "error"; DICT_PROMISE = null; throw e; });
   }
@@ -6419,8 +6429,8 @@ function swTime(jd, tz) {
   return `${pad2(p.d)}/${pad2(p.m)}/${p.y} ${pad2(p.hh)}:${pad2(p.mm)}:${pad2(p.ss)}`;
 }
 function swGmt(tz) {
-  const a = Math.abs(tz), h = Math.floor(a), m = Math.round((a - h) * 60);
-  return `GMT ${tz < 0 ? "-" : ""}${h}:${pad2(m)}`;
+  const t = Math.round(Math.abs(tz) * 60);     // ปัดเป็นนาทีรวมก่อน กัน 5:60
+  return `GMT ${tz < 0 ? "-" : ""}${Math.floor(t / 60)}:${pad2(t % 60)}`;
 }
 // v114: เทียบเป็นตัวเลข ไม่ใช่ข้อความ — ดวงที่นำเข้าเก็บ "13.756300,100.501800" ชื่อเคยหาย
 // สองค่า = รายการไทย · สามค่า = รายการต่างประเทศ (ต้องตรง tz ด้วย)
@@ -6787,15 +6797,18 @@ function edOpen(mode) {
       if (!$("ed_place").value) $("ed_place").selectedIndex = 0;
       sync();
     });
+    const showLL = () => { $("ed_llrow").style.display = $("ed_place").value === "custom" ? "" : "none"; };
     const sync = () => {
-      $("ed_llrow").style.display = $("ed_place").value === "custom" ? "" : "none";
+      showLL();
       // เมืองต่างประเทศพกเขตเวลามาด้วย เติมให้ในกล่องเลย
       const q = $("ed_place").value.split(",");
       if (q.length >= 3) $("ed_tz").value = String(Number(q[2]));
       else if ($("ed_place").value !== "custom") $("ed_tz").value = "7";
     };
     $("ed_place").addEventListener("change", sync);
-    sync();
+    // v141: ตอนเปิดกล่องห้ามเรียก sync() — มันเขียนเขตเวลามาตรฐานของเมืองทับค่าที่ผู้ใช้ตั้งเอง
+    // (นิวยอร์กช่วง DST −4 → −5 · ไทยก่อน 2463 6.7011 → 7) แค่เปิดแก้ชื่อแล้วบันทึก ดวงก็เลื่อนทั้งดวงเงียบ ๆ
+    showLL();
   }
   const d = $("edlg");
   // showModal() โยน InvalidStateError ถ้ากล่องเปิดค้างอยู่ — ปิดก่อนเสมอ
